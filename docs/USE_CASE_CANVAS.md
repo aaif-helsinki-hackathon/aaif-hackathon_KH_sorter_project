@@ -45,36 +45,39 @@ source quote. These benefits have not yet been measured.
 3. In AI-enabled CLI mode, GAIK components normalize documents, extract scan content,
    classify documents, trace source quotes, judge scans where supported, and curate facts.
    Local-only mode skips external model calls.
-4. Instruction-like content is flagged rather than followed. Sensitive-data quotes are
-   withheld. Files are categorized as approved, arguable, or trash based on evidence,
-   flags, and processing results.
-5. The CLI writes routing proposals to a JSON review queue. The Streamlit app displays
-   the queue read-only; it does not record decisions or route work.
+4. Instruction-like text is flagged before later model stages; flagged files are excluded
+   from subsequent classifier, scan-judge, and curation calls. Images must first be sent
+   to VisionExtractor before their extracted text can be screened. Sensitive-data quotes
+   are withheld. Files are bucketed as evidence-supported (still requiring human review),
+   arguable, or trash.
+5. The CLI writes routing proposals to a JSON review queue. The Streamlit app supports
+   approve, edit, and reject actions for the current session, and provides downloads for
+   the reviewed queue, review log, report, and sorted-file ZIP.
 
 ## Outputs
 
 CLI runs create a sorted file tree, `sorted_index.json`, topic knowledge JSON files,
 `processing_report.md`, `review_queue.json`, and an intake manifest under `poc/output/`.
-The Streamlit demo shows the synthetic processing report, file summary, and review queue,
-and offers report and queue downloads. Its results exist only in the current session.
-Customer-service staff can inspect the proposals; a persistent review workflow is not
-implemented.
+The Streamlit app can export the sorted tree as a ZIP (up to 100 MiB uncompressed).
+Review edits and their log exist only in the current session; there is no durable reviewer
+identity or persistence.
 
 ## Adoption
 
 Run locally with Python 3.11+ and dependencies from `poc/requirements.txt`. Start the
 Streamlit app with `streamlit run poc/app.py`; in Streamlit Community Cloud, select
 `poc/app.py` as the entry point and Python 3.11. The synthetic demo needs no secrets.
-Sample uploads require a shared `UPLOAD_PASSWORD`; AI processing is off by default and
-requires credentials for the configured provider. The shared-password gate is not
-production authentication, and results are not stored beyond the current session.
+Sample uploads require a shared `UPLOAD_PASSWORD`; five failed attempts trigger a
+best-effort 15-minute in-memory lockout per IP/session. AI processing is off by default
+and requires credentials for the configured provider. The shared-password gate and
+throttle are not production authentication.
 
 ## Risks and mitigations
 
 | Risk | Mitigation and status |
 |---|---|
 | Archive bombs, path traversal, links, or executable content | Intake limits, path/link checks, and byte-only handling are implemented. |
-| Prompt-injection text in documents | Instruction-like content is flagged and excluded from curation; implemented, but not a guarantee against every attack. |
+| Prompt-injection text in documents | Extracted instruction-like text is screened before subsequent model stages and excluded from later calls; the first vision extraction must still receive the image, and detection is not a guarantee against every attack. |
 | Incorrect or unsupported extraction | Quotes and source evidence are checked where supported; uncertain files go to `arguable`. Human review is expected, but durable approval is not implemented in the Cloud demo. |
 | Personal or confidential data | Streamlit uploads are processed on the hosted server; temporary working files are removed after the run, but upload bytes may remain in the browser session. AI is off by default; enabling it may send content to configured providers. The shared-password gate is not production authentication. Do not use sensitive customer data until privacy, access, retention, and provider controls are approved. |
-| Incomplete coverage or evaluation | Audio/video, NetCDF/HDF5, and some legacy formats are unsupported; real scans have not been tested and the evaluation script is only a starter. Expand format support and evaluation before operational use. |
+| Incomplete coverage or evaluation | Audio/video, NetCDF/HDF5, and some legacy formats are unsupported; real scans have not been tested. The automated evaluation covers the built-in synthetic local-only baseline, not model extraction quality or quote accuracy. |

@@ -8,9 +8,11 @@
 The CLI PoC accepts mixed files, folders and nested archives, then writes source-traced
 outputs and routing proposals to local files. The Streamlit Community Cloud demo is
 available for the built-in synthetic fixture and password-protected sample uploads. It
-displays the review queue read-only and does not record review decisions.
+supports session-only review decisions and downloads for the queue, review log, report,
+and sorted-file ZIP.
 
-This proof of concept demonstrates: Show on a made-up test dump (nested zip, text PDF, scanned PDF, PNG, JSON, GeoTIFF, plus a corrupted file, a duplicate, a mis-named file, a safe zip-bomb test and a prompt-injection file) that every file lands in the right bucket (approved, arguable, trash) with source-traced facts.
+Files are automatically bucketed as evidence-supported (still requiring human review),
+arguable, or trash. Local-only mode puts retained files in arguable.
 
 ## Prerequisites
 - Python 3.11+
@@ -45,15 +47,33 @@ python poc/run_poc.py --local-only --synthetic
 ```
 
 For AI-enabled CLI runs, configure a provider in `poc/config.yaml` and its credentials in
-`poc/.env`; those runs may send document content to that provider.
+`poc/.env`; those runs may send document content to that provider. Extracted instruction-
+like text is screened before later model stages. Images must first be processed by
+VisionExtractor before their extracted text can be screened.
 
 ## Inspecting the output
 - CLI results are written to `poc/output/`. Streamlit results are held in the current browser session and are not persisted.
 - The output is structured_json, report, markdown following the `KnowledgeBase` schema.
-- The Cloud demo's review queue is read-only. Durable human review is not implemented.
+- In the Streamlit app, edit category/team fields or choose approve, edit, or reject in
+  the routing table, then save. Decisions and the audit log remain only in the current
+  session; download them before closing or clearing the session.
+- The sorted file tree can be downloaded as a ZIP (up to 100 MiB uncompressed).
+- The shared-password gate rate-limits five failed attempts for 15 minutes per client IP
+  when available, otherwise per Streamlit session. This best-effort in-memory limit is
+  not production authentication.
 
 For CLI runs, start with `processing_report.md`, then `review_queue.json`. Check each
 proposed team against its quote, and open scans and arguable files first.
+
+To run the repeatable synthetic evaluation from `poc/`:
+
+```bash
+python run_poc.py --synthetic --local-only
+python evals/run_basic_eval.py
+```
+
+It compares expected buckets and injection, duplicate, and blocked-entry outcomes for the
+built-in fixture. It does not evaluate model extraction or quote accuracy.
 
 ## Adjusting settings
 | To change... | Edit... |

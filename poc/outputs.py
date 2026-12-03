@@ -10,7 +10,16 @@ import datetime as dt
 import json
 import re
 import shutil
+import tempfile
+import zipfile
 from pathlib import Path
+
+MAX_SORTED_ZIP_UNCOMPRESSED_BYTES = 100 * 1024**2
+BUCKET_LABELS = {
+    "evidence_supported": "Evidence-supported (still needs human review)",
+    "arguable": "Arguable",
+    "trash": "Trash",
+}
 
 # --------------------------------------------------------------- injection scan
 _INJECTION_PATTERNS = [
@@ -128,7 +137,7 @@ def write_knowledge_summary(output_dir: Path, knowledge) -> None:
 
 
 def decide_buckets(records, knowledge, scan_status, injection, local_only) -> dict[str, dict]:
-    """approved | arguable | trash per staged file, with the reason."""
+    """evidence_supported | arguable | trash per staged file, with the reason."""
     facts = _facts_by_file(knowledge)
     out: dict[str, dict] = {}
     for rec in records:
@@ -150,7 +159,10 @@ def decide_buckets(records, knowledge, scan_status, injection, local_only) -> di
                 reasons.append(status.get("why") or "scanned values not verified")
         if not local_only and not facts.get(name):
             reasons.append("no fact with a verified quote was found in this file")
-        out[name] = {"bucket": "arguable" if reasons else "approved", "reasons": reasons}
+        out[name] = {
+            "bucket": "arguable" if reasons else "evidence_supported",
+            "reasons": reasons,
+        }
     return out
 
 
@@ -197,6 +209,26 @@ def build_sorted_tree(output_dir: Path, records, plan, buckets, knowledge) -> li
     return index
 
 
+def create_sorted_zip(output_dir: Path) -> tuple[bytes | None, str | None]:
+    sorted_dir = output_dir / "sorted"
+    files = sorted(path for path in sorted_dir.rglob("*") if path.is_file())
+    if not files:
+        return None, None
+
+    total_size = sum(path.stat().st_size for path in files)
+    if total_size > MAX_SORTED_ZIP_UNCOMPRESSED_BYTES:
+        return None, "Sorted output is too large for the 100 MiB ZIP download limit."
+
+    with tempfile.SpooledTemporaryFile(max_size=8 * 1024**2, mode="w+b") as buffer:
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in files:
+                archive.write(path, path.relative_to(sorted_dir).as_posix())
+        if buffer.tell() > MAX_SORTED_ZIP_UNCOMPRESSED_BYTES:
+            return None, "The ZIP archive exceeds the 100 MiB download limit."
+        buffer.seek(0)
+        return buffer.read(), None
+
+
 def write_review_queue(output_dir: Path, index: list[dict]) -> list[dict]:
     """Routing proposals for the human review queue. Nothing is final until approved."""
     items = [{"item_id": f"item-{i + 1:04d}", "status": "pending", **{k: e[k] for k in (
@@ -208,10 +240,51 @@ def write_review_queue(output_dir: Path, index: list[dict]) -> list[dict]:
     return items
 
 
+def apply_review_decisions(queue: list[dict], edited_rows: list[dict], review_log: list[dict]) -> int:
+    """Apply UI review edits to in-memory results and append session-only audit entries."""
+    items_by_id = {item["item_id"]: item for item in queue}
+    allowed_decisions = {"pending", "approved", "edited", "rejected"}
+    updates = []
+    for row in edited_rows:
+        item_id = row.get("item_id")
+        if item_id not in items_by_id:
+            raise ValueError("A review row no longer matches the current queue.")
+        decision = row.get("decision")
+        if decision not in allowed_decisions:
+            raise ValueError("Choose pending, approve, edit, or reject for each row.")
+        category = str(row.get("category") or "").strip()
+        if not category:
+            raise ValueError("Category cannot be empty.")
+        team = str(row.get("proposed_team") or "").strip() or None
+        current = items_by_id[item_id]
+        changes = {}
+        if category != current.get("category"):
+            changes["category"] = category
+        if team != current.get("proposed_team"):
+            changes["proposed_team"] = team
+        if decision == "pending" and changes:
+            decision = "edited"
+        if decision != current.get("status", "pending"):
+            changes["status"] = decision
+        if changes:
+            updates.append((item_id, changes, decision))
+
+    for item_id, changes, decision in updates:
+        items_by_id[item_id].update(changes)
+        review_log.append({
+            "item_id": item_id,
+            "decision": decision,
+            "author": "session",
+            "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "changes": {key: value for key, value in changes.items() if key != "status"},
+        })
+    return len(updates)
+
+
 def record_review(output_dir: Path, item_id: str, decision: str, author: str, edit: dict | None = None) -> None:
-    """Approve / edit / send back one item. The log keeps only the author and a timestamp."""
-    if decision not in ("approved", "edited", "sent_back"):
-        raise ValueError("decision must be approved, edited or sent_back")
+    """Approve, edit, reject, or send back one item; log the author and timestamp."""
+    if decision not in ("approved", "edited", "rejected", "sent_back"):
+        raise ValueError("decision must be approved, edited, rejected or sent_back")
     queue_path = output_dir / "review_queue.json"
     items = json.loads(queue_path.read_text(encoding="utf-8"))
     for item in items:
@@ -240,7 +313,7 @@ def write_report(output_dir: Path, *, manifest, records, buckets, index, knowled
         f"- exact duplicates skipped: {len(manifest['duplicates'])}",
         f"- archives unpacked: {len(manifest['archives'])}",
         f"- entries blocked at intake: {len(manifest['rejected'])}",
-        f"- approved: {counts.get('approved', 0)}",
+        f"- evidence-supported (still needs human review): {counts.get('evidence_supported', 0)}",
         f"- arguable: {counts.get('arguable', 0)}",
         f"- trash: {counts.get('trash', 0)}",
         f"- facts dropped by the quote check: {len(dropped)}", "",
@@ -258,7 +331,9 @@ def write_report(output_dir: Path, *, manifest, records, buckets, index, knowled
     lines += [f"- section {d.section_id}, file `{d.file}`: {d.reason}" for d in dropped] or ["- none"]
     lines += ["", "## Files", "", "| File | Category | Bucket | Why |", "|---|---|---|---|"]
     for e in index:
-        lines.append(f"| `{e['file']}` | {e['category']} | {e['bucket']} | {'; '.join(e['bucket_reasons']) or 'verified quotes'} |")
+        bucket_label = BUCKET_LABELS.get(e["bucket"], e["bucket"])
+        reason = "; ".join(e["bucket_reasons"]) or "verified quotes"
+        lines.append(f"| `{e['file']}` | {e['category']} | {bucket_label} | {reason} |")
     lines += ["", "## Steps that send data to an external AI provider", ""]
     lines += [f"- {s}" for s in steps_external] or ["- none (local-only mode)"]
     lines += ["", "## Cost / usage", "", f"- {usage}" if usage else "- not reported by the components", "",

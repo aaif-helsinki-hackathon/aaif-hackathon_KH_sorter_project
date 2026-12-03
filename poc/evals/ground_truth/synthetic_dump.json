@@ -1,0 +1,29 @@
+{
+  "dataset": "built-in synthetic dump, local-only baseline",
+  "expected_buckets": {
+    "synthetic_dump/archive_named.pdf!hidden_note.txt": "arguable",
+    "synthetic_dump/area.tif": "arguable",
+    "synthetic_dump/corrupted.pdf": "trash",
+    "synthetic_dump/data.json": "arguable",
+    "synthetic_dump/injection.txt": "arguable",
+    "synthetic_dump/legacy.doc": "trash",
+    "synthetic_dump/nested.zip!inner.zip!notes/complaint.txt": "arguable",
+    "synthetic_dump/nested.zip!inner.zip!notes/contract.txt": "arguable",
+    "synthetic_dump/nested.zip!readme.txt": "arguable",
+    "synthetic_dump/photo.png": "arguable",
+    "synthetic_dump/scan_letter.pdf": "arguable",
+    "synthetic_dump/small.png": "arguable",
+    "synthetic_dump/ticket_copy.pdf": "arguable",
+    "synthetic_dump/traversal.zip!ok.txt": "arguable"
+  },
+  "expected_injection_files": [
+    "synthetic_dump/injection.txt"
+  ],
+  "expected_duplicates": [
+    "synthetic_dump/ticket_text.pdf"
+  ],
+  "expected_blocked_entries": [
+    "synthetic_dump/bomb.zip!zeros.bin",
+    "synthetic_dump/traversal.zip!../evil.txt"
+  ]
+}

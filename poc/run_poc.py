@@ -3,8 +3,8 @@
 Custom / hybrid pipeline, wired step by step in the order of the blueprint:
 
   safe_intake -> identify_and_route -> normalize_sources -> extract_scans ->
-  trace_scan_values -> judge_scan_values -> read_local_data -> classify_files ->
-  propose_categories -> assemble_evidence -> curate_knowledge -> build_outputs ->
+  screen_extracted_text -> trace_scan_values -> judge_scan_values -> read_local_data ->
+  classify_unflagged_files -> propose_categories -> curate_knowledge -> build_outputs ->
   send_to_review_queue  (then a person reviews: review_routing, not run here)
 
 Steps marked CUSTOM are our own code; the rest call GAIK components.
@@ -137,6 +137,13 @@ def _plain(value):
     return value["value"] if isinstance(value, dict) and "value" in value else value
 
 
+def _screen_injection_text(name: str, text: str, injection: dict[str, list[str]]) -> bool:
+    """Flag extracted instructions and return whether later model steps may receive them."""
+    flagged = outputs.scan_for_injection({name: text})
+    injection.update(flagged)
+    return name not in injection
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mixed File Dump to Source-Traced Knowledge Base PoC")
     parser.add_argument("--synthetic", action="store_true", help="Build an invented test dump in sample_input/")
@@ -210,6 +217,7 @@ def main() -> None:
     usage_parts: list[str] = []
     scan_status: dict[str, dict] = {}
     classification: dict[str, dict] = {}
+    injection: dict[str, list[str]] = {}
 
     # ----- Step: normalize_sources (SourceNormalizer, one file at a time) -----
     text_recs = [r for r in records if r["route"] == "text"]
@@ -240,6 +248,8 @@ def main() -> None:
             if rec["type"] == "text":
                 texts_for_scan = Path(rec["staged_path"]).read_text(encoding="utf-8", errors="replace")
                 scan_status.setdefault(rec["staged_name"], {})["raw_text"] = texts_for_scan
+    for name, text in texts.items():
+        _screen_injection_text(name, text, injection)
 
     # ----- Steps: extract_scans, trace_scan_values, judge_scan_values -----
     scan_recs = [r for r in records if r["route"] == "scan"]
@@ -259,7 +269,7 @@ def main() -> None:
         try:
             from gaik.software_components.validators.llm_judge import LLMJudge
             judge = LLMJudge(config=get_stage_config(config, "judge"))
-            external_steps.append("judge_scan_values (LLMJudge) sends scanned values and the page to a second model")
+            external_steps.append("judge_scan_values (LLMJudge) may send unflagged scanned values to a second model")
         except Exception as exc:  # noqa: BLE001
             notes.append(f"LLMJudge unavailable: {poc_output.short_error(exc)}")
         for rec in scan_recs:
@@ -267,6 +277,12 @@ def main() -> None:
             cached = cache.get(f"scan:{rec['sha256']}")
             if cached:
                 texts[name], scan_status[name] = cached["text"], cached["status"]
+                _screen_injection_text(name, texts[name], injection)
+                if name in injection:
+                    scan_status[name] = {
+                        "verified": False,
+                        "why": "instruction-like text was flagged before later model checks",
+                    }
                 continue
             try:
                 requirements_text = load_requirements()
@@ -291,7 +307,17 @@ def main() -> None:
                          and v.get("value") not in (None, "")]
                 verified = bool(found) and all(f is True for f in found)
                 why = "scanned values not confirmed in a text layer" if not verified else ""
-                if task is not None and tracing is not None:
+                lines = [f"Scanned file {name} (values read by a vision model)"]
+                for k, v in flat.items():
+                    value = _plain(v)
+                    if value not in (None, ""):
+                        lines.append(f"{k}: {value}")
+                texts[name] = "\n".join(lines)
+                unflagged = _screen_injection_text(name, texts[name], injection)
+                if not unflagged:
+                    verified = False
+                    why = "instruction-like text was flagged before later model checks"
+                if unflagged and task is not None and tracing is not None:
                     try:
                         _clean, report = tracing.check_pdf(data, [str(path)])
                         verdicts = {getattr(t, "verdict", None) for t in report.items}
@@ -299,22 +325,16 @@ def main() -> None:
                             verified, why = False, "source trace: " + ", ".join(sorted(str(v) for v in verdicts))
                     except Exception as exc:  # noqa: BLE001
                         notes.append(f"SourceTracing could not check {name}: {poc_output.short_error(exc)}")
-                if judge is not None and hasattr(judge, "validate"):
+                if unflagged and judge is not None and hasattr(judge, "validate"):
                     try:
                         judged = judge.validate(source_pages=_page_images(path, rec["type"]), extracted=data)
                         if getattr(judged, "flags", None):
                             verified, why = False, "LLM judge flagged values"
                     except Exception as exc:  # noqa: BLE001
                         notes.append(f"LLMJudge could not check {name}: {poc_output.short_error(exc)}")
-                elif judge is not None:
+                elif unflagged and judge is not None:
                     notes.append("LLMJudge has no page-level validate() in this gaik version: scans were not judged.")
                     judge = None
-                lines = [f"Scanned file {name} (values read by a vision model)"]
-                for k, v in flat.items():
-                    value = _plain(v)
-                    if value not in (None, ""):
-                        lines.append(f"{k}: {value}")
-                texts[name] = "\n".join(lines)
                 scan_status[name] = {"verified": verified, "why": why}
                 cache.put(f"scan:{rec['sha256']}", {"text": texts[name], "status": scan_status[name]})
             except Exception as exc:  # noqa: BLE001
@@ -334,13 +354,21 @@ def main() -> None:
             rec.update(route="unprocessed", reason=f"local read failed: {type(exc).__name__}")
             unprocessed.append(rec)
 
+    for name, text in texts.items():
+        _screen_injection_text(name, text, injection)
+
     # ----- Step: classify_files (DocumentClassifier) -----
-    classify_recs = [r for r in records if r["route"] in ("text", "scan") and r["type"] in ("pdf", "docx", "png", "jpeg")]
+    classify_recs = [
+        r for r in records
+        if r["route"] in ("text", "scan")
+        and r["type"] in ("pdf", "docx", "png", "jpeg")
+        and r["staged_name"] not in injection
+    ]
     if classify_recs and not local_only:
         from gaik.software_components.doc_classifier import DocumentClassifier
 
         classifier = DocumentClassifier(config=get_stage_config(config, "extraction"))
-        external_steps.append("classify_files (DocumentClassifier) sends the start of each document to the model")
+        external_steps.append("classify_files (DocumentClassifier) sends unflagged documents to the model")
         for rec in classify_recs:
             cached = cache.get(f"cls:{rec['sha256']}")
             if cached:
@@ -361,12 +389,12 @@ def main() -> None:
     plan = outputs.propose_categories(records, classification)
     (output_dir / "category_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
 
-    # ----- Step: assemble_evidence (CUSTOM): combine, flag injected instructions -----
+    # ----- Step: assemble_evidence (CUSTOM): final scan and exclude flagged text -----
     scan_texts = dict(texts)
     for name, st in scan_status.items():
         if st.get("raw_text"):
             scan_texts.setdefault(name, st["raw_text"])
-    injection = outputs.scan_for_injection(scan_texts)
+    injection.update(outputs.scan_for_injection(scan_texts))
     curator_input = {n: t for n, t in texts.items() if n not in injection}
     (output_dir / "injection_flags.json").write_text(json.dumps(injection, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -395,6 +423,10 @@ def main() -> None:
         outputs.write_knowledge_summary(output_dir, knowledge)
     buckets = outputs.decide_buckets(records, knowledge, scan_status, injection, local_only)
     index = outputs.build_sorted_tree(output_dir, records, plan, buckets, knowledge)
+    notes.append(
+        "Instruction-like text is scanned before classifier, scan-judge, and curator model calls. "
+        "Images must first be sent to VisionExtractor; flagged extracted text skips later model calls."
+    )
     report = outputs.write_report(
         output_dir, manifest=manifest, records=records, buckets=buckets, index=index, knowledge=knowledge,
         unprocessed=[{"original_path": r["original_path"], "reason": r.get("reason")} for r in unprocessed],
@@ -405,7 +437,10 @@ def main() -> None:
     items = outputs.write_review_queue(output_dir, index)
     print(f"\nWrote {len(index)} sorted file(s), processing_report.md, sorted_index.json, "
           f"knowledge/, review_queue.json ({len(items)} item(s) pending human review).")
-    counts = {b: sum(1 for v in buckets.values() if v["bucket"] == b) for b in ("approved", "arguable", "trash")}
+    counts = {
+        b: sum(1 for v in buckets.values() if v["bucket"] == b)
+        for b in ("evidence_supported", "arguable", "trash")
+    }
     print(f"Buckets: {counts}")
     poc_output.show_result({"buckets": counts, "categories": plan["categories"]}, label="Summary")
     # review_routing (human review) is NOT executed here: record decisions with outputs.record_review().

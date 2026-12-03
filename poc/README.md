@@ -13,7 +13,8 @@ The CLI accepts mixed files, folders and nested archives, then unpacks, identifi
 and extracts them into a searchable knowledge base where each fact retains its source and
 locator. It writes routing proposals to a JSON review queue. The Streamlit Cloud demo uses
 invented files for its synthetic demo. It also offers password-protected sample-data
-uploads; uploads are processed on the Streamlit host, and review decisions are not recorded.
+uploads; uploads are processed on the Streamlit host. Review decisions are available only
+for the current Streamlit session and can be downloaded with the review log.
 
 ---
 
@@ -63,13 +64,16 @@ The CLI's optional GeoTIFF and 7z integrations are in `requirements-optional.txt
    to enable AI processing.
 5. Deploy. The synthetic fixture runs only when **Run synthetic demo** is selected.
 
-Uploads are available to anyone who knows the shared password. They are processed on the
-Streamlit host using a temporary working copy that is removed after the run. Streamlit may
-retain uploaded bytes during the browser session, and displayed results remain in that
-session until cleared. AI processing is off by default; enabling it may send relevant
-content to the configured providers. The app is a PoC, not production authentication or a
-production service for sensitive customer data. The review queue is read-only and review
-decisions are not stored.
+Uploads are available to anyone who knows the shared password. Five failed password
+attempts trigger a 15-minute best-effort lockout per client IP (or Streamlit session when
+the IP is unavailable). The in-memory throttle resets when the process restarts and may
+not be shared across app replicas; it is not production authentication. Files are
+processed on the Streamlit host using a temporary working copy that is removed after the
+run. Streamlit may retain uploaded bytes during the browser session, and displayed results
+remain in that session until cleared. AI processing is off by default; enabling it may
+send relevant content to configured providers. Review decisions are session-only, with
+no durable reviewer identity or storage. The sorted ZIP download is limited to 100 MiB
+of uncompressed files.
 
 To run with another provider's key than the one `config.yaml` names (an OpenAI key
 for an Azure PoC, for example), change `provider` in each `stages` entry that names
@@ -149,17 +153,21 @@ are not in the first prototype and go to the unprocessed list.
 
 | File | What it is |
 |---|---|
-| `sorted/<category>/<approved\|arguable\|trash>/` | The files, sorted. Categories grow from what the dump contains. `unprocessed/` holds trash with a reason. |
+| `sorted/<category>/<evidence_supported\|arguable\|trash>/` | The files, sorted. Categories grow from what the dump contains. `unprocessed/` holds trash with a reason. |
 | `sorted_index.json` | One entry per file: original path, SHA-256, category, bucket, the reasons, proposed team with its quote and locator |
 | `knowledge/<topic>.json` | The seven topics with facts, verbatim quotes and `file + locator`; dropped facts are in the report. Sensitive_data keeps type and place only, its quotes are withheld |
 | `processing_report.md` | Counts, blocked entries, duplicates, unprocessed files, flagged files, dropped facts, steps that sent data to an AI provider, usage |
-| `review_queue.json`, `review_log.jsonl` | Routing proposals, all `pending`. The Cloud demo displays the queue read-only; `outputs.record_review()` is available to CLI integrations |
+| `review_queue.json`, `review_log.jsonl` | CLI routing proposals and review log. The Streamlit app lets a reviewer approve, edit, or reject proposals in-session and download the updated queue/log; `outputs.record_review()` is available to CLI integrations |
 | `intake_manifest.json` | Every file's SHA-256 and original path (`outer.zip!inner.zip!file.txt`) |
 
-Buckets: **approved** = a fact with a verified quote was found and nothing is flagged;
+Buckets: **evidence-supported** = a fact with a verified quote was found and nothing is flagged; it still needs human review.
 **arguable** = unverified, low resolution, flagged, scanned values not confirmed, or local-only mode;
 **trash** = corrupted, unsupported, blocked or unreadable, with the reason. A run is resumable:
 expensive results are cached by file hash in `output/cache.json`.
+
+The Streamlit app also offers a ZIP of the sorted folder structure, bounded to 100 MiB
+uncompressed. Session review actions do not alter the automated bucket or persist after
+the session ends.
 
 ---
 
@@ -200,7 +208,7 @@ Pinned gaik: `>=0.12.0,<0.13` (see `requirements.txt`).
 | Execution | files are only read as bytes and written under the work folder, never run or imported |
 | Duplicates, name clashes | SHA-256; exact duplicates skipped; staged files get unique hash-based names |
 | Wrong names | type is read from content; archives are found by content |
-| Prompt injection | instruction-like text is flagged, never obeyed; the file is kept out of curation and goes to arguable |
+| Prompt injection | Extracted instruction-like text is flagged before later classifier, scan-judge, or curator calls; flagged files skip those later model steps and go to arguable. An image must first be sent to VisionExtractor before its text can be scanned. |
 | Personal data | Sensitive_data holds type and place only; quotes are withheld |
 
 ## Known limitations and open questions
@@ -212,7 +220,7 @@ Pinned gaik: `>=0.12.0,<0.13` (see `requirements.txt`).
 - `detect_file_type` and `InputLimits` are used as described in the brief but are not in the wizard registry (ASSUMPTION); `identify.py` falls back to a custom detector.
 - Gemini is configured for the model stages with `gemini-3.5-flash-lite`; external API calls still need validation with a valid `GOOGLE_API_KEY`. Audio transcription remains configured for Azure because GAIK supports OpenAI/Azure for that stage, and audio is not part of this prototype's supported input.
 - NetCDF and HDF5 are not read yet. Audio, `.msg` and legacy Office files are unsupported.
-- The review queue is read-only. Upload access uses a shared-password gate; user-specific authentication, durable review decisions, and a production review workflow are not built.
+- Streamlit review actions are session-only; no durable reviewer identity or database is used. Upload access uses a shared-password gate with best-effort per-IP/session throttling; it is not production authentication.
 - A quote of a fact is checked against the text we built from a scan, which is the model's own reading: scan facts are never approved on that alone.
 
 ## Judging criteria C1-C7
@@ -258,10 +266,14 @@ generic skeleton still needs its labelled component calls wired before use.
 ## Running the basic evaluation
 
 ```bash
+python run_poc.py --synthetic --local-only
 python evals/run_basic_eval.py
 ```
 
-Requires ground-truth files in `evals/ground_truth/`. See `evals/run_basic_eval.py` for the expected format.
+The evaluation compares the built-in synthetic fixture's per-file buckets, injection flag,
+duplicate, and blocked archive entries against `evals/ground_truth/synthetic_dump.json`.
+Run it in local-only mode for repeatable expected buckets; it does not measure AI extraction
+quality or quote accuracy. The fixture has 14 source files and no separate eight-file set.
 
 ---
 
