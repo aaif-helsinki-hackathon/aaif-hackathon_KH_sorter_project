@@ -1,0 +1,824 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ai_generated: true; generator: GAIK Solution Wizard; model: claude-sonnet-5-5 -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://gaik.solutionwizard/bpmn">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_main" name="Mixed File Dump to Source-Traced Knowledge Base" processRef="Process_1" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_customer_service" name="Customer service staff">
+        <bpmn:flowNodeRef>Activity_drop_files</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review_routing</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>StartEvent_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_approve_review_routing</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_dump_system" name="File dump processing system">
+        <bpmn:flowNodeRef>Activity_safe_intake</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_identify_and_route</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_normalize_sources</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_extract_scans</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_trace_scan_values</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_judge_scan_values</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_read_local_data</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_classify_files</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_propose_categories</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_assemble_evidence</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_curate_knowledge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_build_outputs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_send_to_review_queue</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="Activity_drop_files" name="Drop files into the tool">
+      <bpmn:documentation>The user dumps any mix of files, folders and archives.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="Association_1">
+        <bpmn:targetRef>DataObjectRef_file_dump</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_safe_intake" name="[C] Safely unpack and register files">
+      <bpmn:documentation>CUSTOM (GAIK does not unpack archives). Recursive unpacking with limits, SHA-256 and original path per file, exact duplicates skipped, nothing from the dump is executed. 7z needs the py7zr package; without it 7z files go to the unprocessed list.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:property id="Property_1" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_4">
+        <bpmn:sourceRef>DataObjectRef_file_dump</bpmn:sourceRef>
+        <bpmn:targetRef>Property_1</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_2">
+        <bpmn:targetRef>DataObjectRef_staged_files</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_3">
+        <bpmn:targetRef>DataObjectRef_intake_manifest</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_identify_and_route" name="[C] Identify file types and route">
+      <bpmn:documentation>Type from content, not from name (a zip named .pdf is caught). Routing table: text-layer PDF, DOCX, XLSX/CSV, TXT/MD, audio, PNG/JPG/WEBP to SourceNormalizer; scanned PDFs and images needing fields to VisionExtractor; JSON and geodata to local reading; the rest to the unprocessed list with a reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:property id="Property_2" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_9">
+        <bpmn:sourceRef>DataObjectRef_staged_files</bpmn:sourceRef>
+        <bpmn:targetRef>Property_2</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_5">
+        <bpmn:targetRef>DataObjectRef_text_documents</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_6">
+        <bpmn:targetRef>DataObjectRef_scanned_documents</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_7">
+        <bpmn:targetRef>DataObjectRef_local_data_files</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_8">
+        <bpmn:targetRef>DataObjectRef_unprocessed_list</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_normalize_sources" name="[SN] Convert files to Markdown with locators">
+      <bpmn:documentation>Called one file at a time because the component stops the whole call on an unsupported type, a duplicate name or a PDF without a text layer.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:property id="Property_3" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_11">
+        <bpmn:sourceRef>DataObjectRef_text_documents</bpmn:sourceRef>
+        <bpmn:targetRef>Property_3</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_10">
+        <bpmn:targetRef>DataObjectRef_normalized_evidence</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_extract_scans" name="[VE] Extract fields from scanned files">
+      <bpmn:documentation>include_verification is the model's own rating, not evidence.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:property id="Property_4" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_13">
+        <bpmn:sourceRef>DataObjectRef_scanned_documents</bpmn:sourceRef>
+        <bpmn:targetRef>Property_4</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_12">
+        <bpmn:targetRef>DataObjectRef_scan_fields</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_trace_scan_values" name="[ST] Trace scanned values to quotes">
+      <bpmn:documentation>A scan has no text layer, so its values may show as unchecked; those go to the arguable bucket.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:property id="Property_5" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_15">
+        <bpmn:sourceRef>DataObjectRef_scan_fields</bpmn:sourceRef>
+        <bpmn:targetRef>Property_5</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_14">
+        <bpmn:targetRef>DataObjectRef_scan_trace_report</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_judge_scan_values" name="[JUD] Judge scanned values against the page">
+      <bpmn:documentation>A second model scores each field against the source page. Not a substitute for human review.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:property id="Property_6" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_17">
+        <bpmn:sourceRef>DataObjectRef_scan_fields</bpmn:sourceRef>
+        <bpmn:targetRef>Property_6</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_7" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_18">
+        <bpmn:sourceRef>DataObjectRef_scanned_documents</bpmn:sourceRef>
+        <bpmn:targetRef>Property_7</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_16">
+        <bpmn:targetRef>DataObjectRef_scan_judge_report</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_read_local_data" name="[C] Read JSON and map files locally (no AI)">
+      <bpmn:documentation>Reads the files the text converter cannot handle: JSON files (keys and values) and GeoTIFF map files (coordinate system, area covered, date, sensor). Runs on the computer, sends nothing to an AI model, and never treats a map file as a plain picture. The result is text with file and key locators, which the curation step then uses; without this step those files could not contribute any facts.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+      <bpmn:property id="Property_8" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_20">
+        <bpmn:sourceRef>DataObjectRef_local_data_files</bpmn:sourceRef>
+        <bpmn:targetRef>Property_8</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_19">
+        <bpmn:targetRef>DataObjectRef_local_evidence</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_classify_files" name="[DC] Classify each file">
+      <bpmn:documentation>PDF, DOCX and PNG/JPG only; reads the start of each document. Files it cannot read are sorted by type and metadata.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:property id="Property_9" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_22">
+        <bpmn:sourceRef>DataObjectRef_text_documents</bpmn:sourceRef>
+        <bpmn:targetRef>Property_9</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_21">
+        <bpmn:targetRef>DataObjectRef_classification_results</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_propose_categories" name="[C] Propose folder categories from the dump">
+      <bpmn:documentation>CUSTOM. DocumentClassifier takes a fixed class list, so the folder categories are grouped from the per-file classes and short summaries.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:property id="Property_10" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_24">
+        <bpmn:sourceRef>DataObjectRef_classification_results</bpmn:sourceRef>
+        <bpmn:targetRef>Property_10</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_23">
+        <bpmn:targetRef>DataObjectRef_category_plan</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_assemble_evidence" name="[C] Combine evidence and flag injected instructions">
+      <bpmn:documentation>Text in a file that tries to give instructions (for example to route to a named person) is flagged and never obeyed.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:property id="Property_11" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_27">
+        <bpmn:sourceRef>DataObjectRef_normalized_evidence</bpmn:sourceRef>
+        <bpmn:targetRef>Property_11</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_12" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_28">
+        <bpmn:sourceRef>DataObjectRef_local_evidence</bpmn:sourceRef>
+        <bpmn:targetRef>Property_12</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_13" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_29">
+        <bpmn:sourceRef>DataObjectRef_scan_fields</bpmn:sourceRef>
+        <bpmn:targetRef>Property_13</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_25">
+        <bpmn:targetRef>DataObjectRef_curator_input</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_26">
+        <bpmn:targetRef>DataObjectRef_injection_flags</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_curate_knowledge" name="[KC] Curate facts per topic with verified quotes">
+      <bpmn:documentation>Facts whose quotes fail the check are dropped and reported as knowledge.dropped.</bpmn:documentation>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:property id="Property_14" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_31">
+        <bpmn:sourceRef>DataObjectRef_curator_input</bpmn:sourceRef>
+        <bpmn:targetRef>Property_14</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_30">
+        <bpmn:targetRef>DataObjectRef_knowledge_base</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_build_outputs" name="[C] Build sorted folders, knowledge base and report">
+      <bpmn:documentation>Category folder, then approved / arguable / trash inside it. Approved only when quotes were verified; unverified, low-quality or flagged files are arguable; corrupted, blocked or irrelevant files are trash with a reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:property id="Property_15" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_34">
+        <bpmn:sourceRef>DataObjectRef_knowledge_base</bpmn:sourceRef>
+        <bpmn:targetRef>Property_15</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_16" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_35">
+        <bpmn:sourceRef>DataObjectRef_category_plan</bpmn:sourceRef>
+        <bpmn:targetRef>Property_16</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_17" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_36">
+        <bpmn:sourceRef>DataObjectRef_unprocessed_list</bpmn:sourceRef>
+        <bpmn:targetRef>Property_17</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_18" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_37">
+        <bpmn:sourceRef>DataObjectRef_intake_manifest</bpmn:sourceRef>
+        <bpmn:targetRef>Property_18</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_19" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_38">
+        <bpmn:sourceRef>DataObjectRef_scan_trace_report</bpmn:sourceRef>
+        <bpmn:targetRef>Property_19</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_20" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_39">
+        <bpmn:sourceRef>DataObjectRef_scan_judge_report</bpmn:sourceRef>
+        <bpmn:targetRef>Property_20</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_21" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_40">
+        <bpmn:sourceRef>DataObjectRef_injection_flags</bpmn:sourceRef>
+        <bpmn:targetRef>Property_21</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_32">
+        <bpmn:targetRef>DataObjectRef_sorted_output</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Association_33">
+        <bpmn:targetRef>DataObjectRef_processing_report</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activity_send_to_review_queue" name="[C] Send routing proposals to the review queue">
+      <bpmn:documentation>Notification only: puts every routing proposal into the queue.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:property id="Property_22" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_42">
+        <bpmn:sourceRef>DataObjectRef_sorted_output</bpmn:sourceRef>
+        <bpmn:targetRef>Property_22</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_41">
+        <bpmn:targetRef>DataObjectRef_review_queue_items</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Activity_review_routing" name="Review, approve, edit or send back">
+      <bpmn:documentation>A person approves, edits or sends back each routing decision before it is final.</bpmn:documentation>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+      <bpmn:property id="Property_23" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_44">
+        <bpmn:sourceRef>DataObjectRef_review_queue_items</bpmn:sourceRef>
+        <bpmn:targetRef>Property_23</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:property id="Property_24" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="Association_45">
+        <bpmn:sourceRef>DataObjectRef_processing_report</bpmn:sourceRef>
+        <bpmn:targetRef>Property_24</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+      <bpmn:dataOutputAssociation id="Association_43">
+        <bpmn:targetRef>DataObjectRef_review_decisions</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:startEvent id="StartEvent_1" name="Started Mixed File Dump to Source-Traced Knowledge Base">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="EndEvent_success" name="Mixed File Dump to Source-Traced Knowledge Base completed">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_approve_review_routing" name="Approved?">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:dataObjectReference id="DataObjectRef_file_dump" name="File dump (files, folders, archives)" dataObjectRef="DataObject_file_dump" />
+    <bpmn:dataObject id="DataObject_file_dump" />
+    <bpmn:dataObjectReference id="DataObjectRef_staged_files" name="Safely unpacked files" dataObjectRef="DataObject_staged_files" />
+    <bpmn:dataObject id="DataObject_staged_files" />
+    <bpmn:dataObjectReference id="DataObjectRef_intake_manifest" name="Intake manifest (hash, original path)" dataObjectRef="DataObject_intake_manifest" />
+    <bpmn:dataObject id="DataObject_intake_manifest" />
+    <bpmn:dataObjectReference id="DataObjectRef_text_documents" name="Files routed to text normalisation" dataObjectRef="DataObject_text_documents" />
+    <bpmn:dataObject id="DataObject_text_documents" />
+    <bpmn:dataObjectReference id="DataObjectRef_scanned_documents" name="Scanned PDFs and images for field extraction" dataObjectRef="DataObject_scanned_documents" />
+    <bpmn:dataObject id="DataObject_scanned_documents" />
+    <bpmn:dataObjectReference id="DataObjectRef_local_data_files" name="JSON and geodata files" dataObjectRef="DataObject_local_data_files" />
+    <bpmn:dataObject id="DataObject_local_data_files" />
+    <bpmn:dataObjectReference id="DataObjectRef_unprocessed_list" name="Unprocessed files with reasons" dataObjectRef="DataObject_unprocessed_list" />
+    <bpmn:dataObject id="DataObject_unprocessed_list" />
+    <bpmn:dataObjectReference id="DataObjectRef_normalized_evidence" name="Markdown text per file with locators" dataObjectRef="DataObject_normalized_evidence" />
+    <bpmn:dataObject id="DataObject_normalized_evidence" />
+    <bpmn:dataObjectReference id="DataObjectRef_scan_fields" name="Fields from scanned files" dataObjectRef="DataObject_scan_fields" />
+    <bpmn:dataObject id="DataObject_scan_fields" />
+    <bpmn:dataObjectReference id="DataObjectRef_scan_trace_report" name="Source trace of scanned values" dataObjectRef="DataObject_scan_trace_report" />
+    <bpmn:dataObject id="DataObject_scan_trace_report" />
+    <bpmn:dataObjectReference id="DataObjectRef_scan_judge_report" name="LLM judge scores of scanned values" dataObjectRef="DataObject_scan_judge_report" />
+    <bpmn:dataObject id="DataObject_scan_judge_report" />
+    <bpmn:dataObjectReference id="DataObjectRef_local_evidence" name="JSON and geodata metadata as text" dataObjectRef="DataObject_local_evidence" />
+    <bpmn:dataObject id="DataObject_local_evidence" />
+    <bpmn:dataObjectReference id="DataObjectRef_classification_results" name="Class per file" dataObjectRef="DataObject_classification_results" />
+    <bpmn:dataObject id="DataObject_classification_results" />
+    <bpmn:dataObjectReference id="DataObjectRef_category_plan" name="Proposed folder categories" dataObjectRef="DataObject_category_plan" />
+    <bpmn:dataObject id="DataObject_category_plan" />
+    <bpmn:dataObjectReference id="DataObjectRef_curator_input" name="Combined evidence for curation" dataObjectRef="DataObject_curator_input" />
+    <bpmn:dataObject id="DataObject_curator_input" />
+    <bpmn:dataObjectReference id="DataObjectRef_injection_flags" name="Instruction-like text flagged in files" dataObjectRef="DataObject_injection_flags" />
+    <bpmn:dataObject id="DataObject_injection_flags" />
+    <bpmn:dataObjectReference id="DataObjectRef_knowledge_base" name="Knowledge base (one JSON per topic, dropped facts)" dataObjectRef="DataObject_knowledge_base" />
+    <bpmn:dataObject id="DataObject_knowledge_base" />
+    <bpmn:dataObjectReference id="DataObjectRef_sorted_output" name="Sorted folder tree and index" dataObjectRef="DataObject_sorted_output" />
+    <bpmn:dataObject id="DataObject_sorted_output" />
+    <bpmn:dataObjectReference id="DataObjectRef_processing_report" name="Processing report (Markdown)" dataObjectRef="DataObject_processing_report" />
+    <bpmn:dataObject id="DataObject_processing_report" />
+    <bpmn:dataObjectReference id="DataObjectRef_review_queue_items" name="Routing proposals in the review queue" dataObjectRef="DataObject_review_queue_items" />
+    <bpmn:dataObject id="DataObject_review_queue_items" />
+    <bpmn:dataObjectReference id="DataObjectRef_review_decisions" name="Approved routing decisions with author and timestamp" dataObjectRef="DataObject_review_decisions" />
+    <bpmn:dataObject id="DataObject_review_decisions" />
+    <bpmn:textAnnotation id="TextAnnotation_1"><bpmn:text>Contains personal data (PII)</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="TextAnnotation_2"><bpmn:text>Output sensitivity: high</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="TextAnnotation_3"><bpmn:text>Audit log required</bpmn:text></bpmn:textAnnotation>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Activity_drop_files" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_drop_files" targetRef="Activity_safe_intake" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_safe_intake" targetRef="Activity_identify_and_route" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_identify_and_route" targetRef="Activity_normalize_sources" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_normalize_sources" targetRef="Activity_extract_scans" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_extract_scans" targetRef="Activity_trace_scan_values" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_trace_scan_values" targetRef="Activity_judge_scan_values" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_judge_scan_values" targetRef="Activity_read_local_data" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_read_local_data" targetRef="Activity_classify_files" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_classify_files" targetRef="Activity_propose_categories" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_propose_categories" targetRef="Activity_assemble_evidence" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_assemble_evidence" targetRef="Activity_curate_knowledge" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Activity_curate_knowledge" targetRef="Activity_build_outputs" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_build_outputs" targetRef="Activity_send_to_review_queue" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Activity_send_to_review_queue" targetRef="Activity_review_routing" />
+    <bpmn:sequenceFlow id="Flow_16" name="Yes" sourceRef="Gateway_approve_review_routing" targetRef="EndEvent_success" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_review_routing" targetRef="Gateway_approve_review_routing" />
+    <bpmn:sequenceFlow id="Flow_18" name="Reviewer sends a decision back" sourceRef="Gateway_approve_review_routing" targetRef="Activity_propose_categories" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="Participant_main_di" bpmnElement="Participant_main" isHorizontal="true">
+        <omgdc:Bounds x="160" y="90" width="3750" height="600" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_customer_service_di" bpmnElement="Lane_customer_service" isHorizontal="true">
+        <omgdc:Bounds x="190" y="90" width="3720" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_dump_system_di" bpmnElement="Lane_dump_system" isHorizontal="true">
+        <omgdc:Bounds x="190" y="390" width="3720" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_drop_files_di" bpmnElement="Activity_drop_files">
+        <omgdc:Bounds x="435" y="251" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_safe_intake_di" bpmnElement="Activity_safe_intake">
+        <omgdc:Bounds x="635" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_identify_and_route_di" bpmnElement="Activity_identify_and_route">
+        <omgdc:Bounds x="835" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_normalize_sources_di" bpmnElement="Activity_normalize_sources">
+        <omgdc:Bounds x="1035" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_extract_scans_di" bpmnElement="Activity_extract_scans">
+        <omgdc:Bounds x="1235" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_trace_scan_values_di" bpmnElement="Activity_trace_scan_values">
+        <omgdc:Bounds x="1435" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_judge_scan_values_di" bpmnElement="Activity_judge_scan_values">
+        <omgdc:Bounds x="1635" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_read_local_data_di" bpmnElement="Activity_read_local_data">
+        <omgdc:Bounds x="1835" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_classify_files_di" bpmnElement="Activity_classify_files">
+        <omgdc:Bounds x="2035" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_propose_categories_di" bpmnElement="Activity_propose_categories">
+        <omgdc:Bounds x="2235" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_assemble_evidence_di" bpmnElement="Activity_assemble_evidence">
+        <omgdc:Bounds x="2435" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_curate_knowledge_di" bpmnElement="Activity_curate_knowledge">
+        <omgdc:Bounds x="2635" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_build_outputs_di" bpmnElement="Activity_build_outputs">
+        <omgdc:Bounds x="2835" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_send_to_review_queue_di" bpmnElement="Activity_send_to_review_queue">
+        <omgdc:Bounds x="3035" y="551" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_routing_di" bpmnElement="Activity_review_routing">
+        <omgdc:Bounds x="3235" y="251" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <omgdc:Bounds x="282" y="273" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="272" y="313" width="56" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_success_di" bpmnElement="EndEvent_success">
+        <omgdc:Bounds x="3682" y="273" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="3672" y="313" width="56" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_approve_review_routing_di" bpmnElement="Gateway_approve_review_routing" isMarkerVisible="true">
+        <omgdc:Bounds x="3475" y="266" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <omgdc:Bounds x="3465" y="320" width="70" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_file_dump_di" bpmnElement="DataObjectRef_file_dump">
+        <omgdc:Bounds x="482" y="120" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_staged_files_di" bpmnElement="DataObjectRef_staged_files">
+        <omgdc:Bounds x="629" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_intake_manifest_di" bpmnElement="DataObjectRef_intake_manifest">
+        <omgdc:Bounds x="735" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_text_documents_di" bpmnElement="DataObjectRef_text_documents">
+        <omgdc:Bounds x="723" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_scanned_documents_di" bpmnElement="DataObjectRef_scanned_documents">
+        <omgdc:Bounds x="829" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_local_data_files_di" bpmnElement="DataObjectRef_local_data_files">
+        <omgdc:Bounds x="935" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_unprocessed_list_di" bpmnElement="DataObjectRef_unprocessed_list">
+        <omgdc:Bounds x="1041" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_normalized_evidence_di" bpmnElement="DataObjectRef_normalized_evidence">
+        <omgdc:Bounds x="1082" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_scan_fields_di" bpmnElement="DataObjectRef_scan_fields">
+        <omgdc:Bounds x="1282" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_scan_trace_report_di" bpmnElement="DataObjectRef_scan_trace_report">
+        <omgdc:Bounds x="1482" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_scan_judge_report_di" bpmnElement="DataObjectRef_scan_judge_report">
+        <omgdc:Bounds x="1682" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_local_evidence_di" bpmnElement="DataObjectRef_local_evidence">
+        <omgdc:Bounds x="1882" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_classification_results_di" bpmnElement="DataObjectRef_classification_results">
+        <omgdc:Bounds x="2082" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_category_plan_di" bpmnElement="DataObjectRef_category_plan">
+        <omgdc:Bounds x="2282" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_curator_input_di" bpmnElement="DataObjectRef_curator_input">
+        <omgdc:Bounds x="2429" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_injection_flags_di" bpmnElement="DataObjectRef_injection_flags">
+        <omgdc:Bounds x="2535" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_knowledge_base_di" bpmnElement="DataObjectRef_knowledge_base">
+        <omgdc:Bounds x="2682" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_sorted_output_di" bpmnElement="DataObjectRef_sorted_output">
+        <omgdc:Bounds x="2829" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_processing_report_di" bpmnElement="DataObjectRef_processing_report">
+        <omgdc:Bounds x="2935" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_review_queue_items_di" bpmnElement="DataObjectRef_review_queue_items">
+        <omgdc:Bounds x="3082" y="420" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_review_decisions_di" bpmnElement="DataObjectRef_review_decisions">
+        <omgdc:Bounds x="3282" y="120" width="36" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TextAnnotation_1_di" bpmnElement="TextAnnotation_1">
+        <omgdc:Bounds x="3950" y="110" width="180" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TextAnnotation_2_di" bpmnElement="TextAnnotation_2">
+        <omgdc:Bounds x="3950" y="178" width="180" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TextAnnotation_3_di" bpmnElement="TextAnnotation_3">
+        <omgdc:Bounds x="3950" y="246" width="180" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <omgdi:waypoint x="318" y="291" />
+        <omgdi:waypoint x="435" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <omgdi:waypoint x="565" y="291" />
+        <omgdi:waypoint x="600" y="291" />
+        <omgdi:waypoint x="600" y="591" />
+        <omgdi:waypoint x="635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <omgdi:waypoint x="765" y="591" />
+        <omgdi:waypoint x="835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <omgdi:waypoint x="965" y="591" />
+        <omgdi:waypoint x="1035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <omgdi:waypoint x="1165" y="591" />
+        <omgdi:waypoint x="1235" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <omgdi:waypoint x="1365" y="591" />
+        <omgdi:waypoint x="1435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <omgdi:waypoint x="1565" y="591" />
+        <omgdi:waypoint x="1635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <omgdi:waypoint x="1765" y="591" />
+        <omgdi:waypoint x="1835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <omgdi:waypoint x="1965" y="591" />
+        <omgdi:waypoint x="2035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <omgdi:waypoint x="2165" y="591" />
+        <omgdi:waypoint x="2235" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <omgdi:waypoint x="2365" y="591" />
+        <omgdi:waypoint x="2435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <omgdi:waypoint x="2565" y="591" />
+        <omgdi:waypoint x="2635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <omgdi:waypoint x="2765" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <omgdi:waypoint x="2965" y="591" />
+        <omgdi:waypoint x="3035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <omgdi:waypoint x="3165" y="591" />
+        <omgdi:waypoint x="3200" y="591" />
+        <omgdi:waypoint x="3200" y="291" />
+        <omgdi:waypoint x="3235" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <omgdi:waypoint x="3525" y="291" />
+        <omgdi:waypoint x="3682" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <omgdi:waypoint x="3365" y="291" />
+        <omgdi:waypoint x="3475" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <omgdi:waypoint x="3500" y="316" />
+        <omgdi:waypoint x="3500" y="681" />
+        <omgdi:waypoint x="2300" y="681" />
+        <omgdi:waypoint x="2300" y="631" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_1_di" bpmnElement="Association_1">
+        <omgdi:waypoint x="500" y="251" />
+        <omgdi:waypoint x="500" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_4_di" bpmnElement="Association_4">
+        <omgdi:waypoint x="518" y="145" />
+        <omgdi:waypoint x="576" y="145" />
+        <omgdi:waypoint x="576" y="591" />
+        <omgdi:waypoint x="635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_2_di" bpmnElement="Association_2">
+        <omgdi:waypoint x="650" y="551" />
+        <omgdi:waypoint x="650" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_3_di" bpmnElement="Association_3">
+        <omgdi:waypoint x="750" y="551" />
+        <omgdi:waypoint x="750" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_9_di" bpmnElement="Association_9">
+        <omgdi:waypoint x="665" y="445" />
+        <omgdi:waypoint x="750" y="445" />
+        <omgdi:waypoint x="750" y="591" />
+        <omgdi:waypoint x="835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_5_di" bpmnElement="Association_5">
+        <omgdi:waypoint x="900" y="631" />
+        <omgdi:waypoint x="900" y="681" />
+        <omgdi:waypoint x="741" y="681" />
+        <omgdi:waypoint x="741" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_6_di" bpmnElement="Association_6">
+        <omgdi:waypoint x="850" y="551" />
+        <omgdi:waypoint x="850" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_7_di" bpmnElement="Association_7">
+        <omgdi:waypoint x="950" y="551" />
+        <omgdi:waypoint x="950" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_8_di" bpmnElement="Association_8">
+        <omgdi:waypoint x="965" y="591" />
+        <omgdi:waypoint x="1003" y="591" />
+        <omgdi:waypoint x="1003" y="445" />
+        <omgdi:waypoint x="1041" y="445" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_11_di" bpmnElement="Association_11">
+        <omgdi:waypoint x="759" y="445" />
+        <omgdi:waypoint x="897" y="445" />
+        <omgdi:waypoint x="897" y="591" />
+        <omgdi:waypoint x="1035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_10_di" bpmnElement="Association_10">
+        <omgdi:waypoint x="1100" y="551" />
+        <omgdi:waypoint x="1100" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_13_di" bpmnElement="Association_13">
+        <omgdi:waypoint x="865" y="445" />
+        <omgdi:waypoint x="1050" y="445" />
+        <omgdi:waypoint x="1050" y="591" />
+        <omgdi:waypoint x="1235" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_12_di" bpmnElement="Association_12">
+        <omgdi:waypoint x="1300" y="551" />
+        <omgdi:waypoint x="1300" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_15_di" bpmnElement="Association_15">
+        <omgdi:waypoint x="1318" y="445" />
+        <omgdi:waypoint x="1376" y="445" />
+        <omgdi:waypoint x="1376" y="591" />
+        <omgdi:waypoint x="1435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_14_di" bpmnElement="Association_14">
+        <omgdi:waypoint x="1500" y="551" />
+        <omgdi:waypoint x="1500" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_17_di" bpmnElement="Association_17">
+        <omgdi:waypoint x="1318" y="445" />
+        <omgdi:waypoint x="1476" y="445" />
+        <omgdi:waypoint x="1476" y="591" />
+        <omgdi:waypoint x="1635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_18_di" bpmnElement="Association_18">
+        <omgdi:waypoint x="865" y="445" />
+        <omgdi:waypoint x="1250" y="445" />
+        <omgdi:waypoint x="1250" y="591" />
+        <omgdi:waypoint x="1635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_16_di" bpmnElement="Association_16">
+        <omgdi:waypoint x="1700" y="551" />
+        <omgdi:waypoint x="1700" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_20_di" bpmnElement="Association_20">
+        <omgdi:waypoint x="971" y="445" />
+        <omgdi:waypoint x="1403" y="445" />
+        <omgdi:waypoint x="1403" y="591" />
+        <omgdi:waypoint x="1835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_19_di" bpmnElement="Association_19">
+        <omgdi:waypoint x="1900" y="551" />
+        <omgdi:waypoint x="1900" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_22_di" bpmnElement="Association_22">
+        <omgdi:waypoint x="759" y="445" />
+        <omgdi:waypoint x="1397" y="445" />
+        <omgdi:waypoint x="1397" y="591" />
+        <omgdi:waypoint x="2035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_21_di" bpmnElement="Association_21">
+        <omgdi:waypoint x="2100" y="551" />
+        <omgdi:waypoint x="2100" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_24_di" bpmnElement="Association_24">
+        <omgdi:waypoint x="2118" y="445" />
+        <omgdi:waypoint x="2176" y="445" />
+        <omgdi:waypoint x="2176" y="591" />
+        <omgdi:waypoint x="2235" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_23_di" bpmnElement="Association_23">
+        <omgdi:waypoint x="2300" y="551" />
+        <omgdi:waypoint x="2300" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_27_di" bpmnElement="Association_27">
+        <omgdi:waypoint x="1118" y="445" />
+        <omgdi:waypoint x="1776" y="445" />
+        <omgdi:waypoint x="1776" y="591" />
+        <omgdi:waypoint x="2435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_28_di" bpmnElement="Association_28">
+        <omgdi:waypoint x="1918" y="445" />
+        <omgdi:waypoint x="2176" y="445" />
+        <omgdi:waypoint x="2176" y="591" />
+        <omgdi:waypoint x="2435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_29_di" bpmnElement="Association_29">
+        <omgdi:waypoint x="1318" y="445" />
+        <omgdi:waypoint x="1876" y="445" />
+        <omgdi:waypoint x="1876" y="591" />
+        <omgdi:waypoint x="2435" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_25_di" bpmnElement="Association_25">
+        <omgdi:waypoint x="2450" y="551" />
+        <omgdi:waypoint x="2450" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_26_di" bpmnElement="Association_26">
+        <omgdi:waypoint x="2550" y="551" />
+        <omgdi:waypoint x="2550" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_31_di" bpmnElement="Association_31">
+        <omgdi:waypoint x="2465" y="445" />
+        <omgdi:waypoint x="2550" y="445" />
+        <omgdi:waypoint x="2550" y="591" />
+        <omgdi:waypoint x="2635" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_30_di" bpmnElement="Association_30">
+        <omgdi:waypoint x="2700" y="551" />
+        <omgdi:waypoint x="2700" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_34_di" bpmnElement="Association_34">
+        <omgdi:waypoint x="2718" y="445" />
+        <omgdi:waypoint x="2776" y="445" />
+        <omgdi:waypoint x="2776" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_35_di" bpmnElement="Association_35">
+        <omgdi:waypoint x="2318" y="445" />
+        <omgdi:waypoint x="2576" y="445" />
+        <omgdi:waypoint x="2576" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_36_di" bpmnElement="Association_36">
+        <omgdi:waypoint x="1077" y="445" />
+        <omgdi:waypoint x="1956" y="445" />
+        <omgdi:waypoint x="1956" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_37_di" bpmnElement="Association_37">
+        <omgdi:waypoint x="771" y="445" />
+        <omgdi:waypoint x="1803" y="445" />
+        <omgdi:waypoint x="1803" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_38_di" bpmnElement="Association_38">
+        <omgdi:waypoint x="1518" y="445" />
+        <omgdi:waypoint x="2176" y="445" />
+        <omgdi:waypoint x="2176" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_39_di" bpmnElement="Association_39">
+        <omgdi:waypoint x="1718" y="445" />
+        <omgdi:waypoint x="2276" y="445" />
+        <omgdi:waypoint x="2276" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_40_di" bpmnElement="Association_40">
+        <omgdi:waypoint x="2571" y="445" />
+        <omgdi:waypoint x="2703" y="445" />
+        <omgdi:waypoint x="2703" y="591" />
+        <omgdi:waypoint x="2835" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_32_di" bpmnElement="Association_32">
+        <omgdi:waypoint x="2850" y="551" />
+        <omgdi:waypoint x="2850" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_33_di" bpmnElement="Association_33">
+        <omgdi:waypoint x="2950" y="551" />
+        <omgdi:waypoint x="2950" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_42_di" bpmnElement="Association_42">
+        <omgdi:waypoint x="2865" y="445" />
+        <omgdi:waypoint x="2950" y="445" />
+        <omgdi:waypoint x="2950" y="591" />
+        <omgdi:waypoint x="3035" y="591" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_41_di" bpmnElement="Association_41">
+        <omgdi:waypoint x="3100" y="551" />
+        <omgdi:waypoint x="3100" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_44_di" bpmnElement="Association_44">
+        <omgdi:waypoint x="3118" y="445" />
+        <omgdi:waypoint x="3176" y="445" />
+        <omgdi:waypoint x="3176" y="291" />
+        <omgdi:waypoint x="3235" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_45_di" bpmnElement="Association_45">
+        <omgdi:waypoint x="2971" y="445" />
+        <omgdi:waypoint x="3103" y="445" />
+        <omgdi:waypoint x="3103" y="291" />
+        <omgdi:waypoint x="3235" y="291" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_43_di" bpmnElement="Association_43">
+        <omgdi:waypoint x="3300" y="251" />
+        <omgdi:waypoint x="3300" y="170" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

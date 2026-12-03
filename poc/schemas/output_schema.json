@@ -1,0 +1,85 @@
+{
+  "properties": {
+    "Customer_and_case": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Customer name, contact details, case/reference number, date received",
+      "title": "Customer And Case"
+    },
+    "Request_summary": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What is asked, urgency, deadline, requested action",
+      "title": "Request Summary"
+    },
+    "Money": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Amounts, currency, invoice number, due date, payer, payee",
+      "title": "Money"
+    },
+    "Location_and_assets": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Address or place, coordinates or area, property/asset ID",
+      "title": "Location And Assets"
+    },
+    "Obligations_and_dates": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Contract parties, start/end dates, conditions, renewal/cancellation terms",
+      "title": "Obligations And Dates"
+    },
+    "Routing": {
+      "description": "Responsible team, reason with source quote, needs_human_review flag",
+      "title": "Routing",
+      "type": "string"
+    },
+    "Sensitive_data": {
+      "description": "Presence of personal ID numbers, health or financial details: type and location only, never the values",
+      "title": "Sensitive Data",
+      "type": "string"
+    }
+  },
+  "required": [
+    "Routing",
+    "Sensitive_data"
+  ],
+  "title": "KnowledgeBase",
+  "type": "object"
+}

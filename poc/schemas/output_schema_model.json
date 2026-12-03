@@ -1,0 +1,83 @@
+{
+  "format": "gaik-saved-schema",
+  "version": 1,
+  "root": "KnowledgeBase",
+  "models": [
+    {
+      "name": "KnowledgeBase",
+      "doc": null,
+      "extra": null,
+      "fields": [
+        {
+          "name": "Customer_and_case",
+          "type": {
+            "type": "optional",
+            "inner": {
+              "type": "str"
+            }
+          },
+          "description": "Customer name, contact details, case/reference number, date received",
+          "default": null
+        },
+        {
+          "name": "Request_summary",
+          "type": {
+            "type": "optional",
+            "inner": {
+              "type": "str"
+            }
+          },
+          "description": "What is asked, urgency, deadline, requested action",
+          "default": null
+        },
+        {
+          "name": "Money",
+          "type": {
+            "type": "optional",
+            "inner": {
+              "type": "str"
+            }
+          },
+          "description": "Amounts, currency, invoice number, due date, payer, payee",
+          "default": null
+        },
+        {
+          "name": "Location_and_assets",
+          "type": {
+            "type": "optional",
+            "inner": {
+              "type": "str"
+            }
+          },
+          "description": "Address or place, coordinates or area, property/asset ID",
+          "default": null
+        },
+        {
+          "name": "Obligations_and_dates",
+          "type": {
+            "type": "optional",
+            "inner": {
+              "type": "str"
+            }
+          },
+          "description": "Contract parties, start/end dates, conditions, renewal/cancellation terms",
+          "default": null
+        },
+        {
+          "name": "Routing",
+          "type": {
+            "type": "str"
+          },
+          "description": "Responsible team, reason with source quote, needs_human_review flag"
+        },
+        {
+          "name": "Sensitive_data",
+          "type": {
+            "type": "str"
+          },
+          "description": "Presence of personal ID numbers, health or financial details: type and location only, never the values"
+        }
+      ]
+    }
+  ]
+}

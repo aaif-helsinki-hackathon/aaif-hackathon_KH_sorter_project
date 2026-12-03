@@ -1,0 +1,46 @@
+flowchart TD
+    drop_files["Drop files into the tool"]
+    safe_intake["Safely unpack and register files"]
+    identify_and_route["Identify file types and route"]
+    normalize_sources["Convert files to Markdown with locators"]
+    extract_scans["Extract fields from scanned files"]
+    trace_scan_values["Trace scanned values to quotes"]
+    judge_scan_values["Judge scanned values against the page"]
+    read_local_data["Read JSON and map files locally (no AI)"]
+    classify_files["Classify each file"]
+    propose_categories["Propose folder categories from the dump"]
+    assemble_evidence["Combine evidence and flag injected instructions"]
+    curate_knowledge["Curate facts per topic with verified quotes"]
+    build_outputs["Build sorted folders, knowledge base and report"]
+    send_to_review_queue["Send routing proposals to the review queue"]
+    review_routing["Review, approve, edit or send back"]
+    drop_files --> safe_intake
+    safe_intake --> identify_and_route
+    identify_and_route --> normalize_sources
+    normalize_sources --> extract_scans
+    extract_scans --> trace_scan_values
+    trace_scan_values --> judge_scan_values
+    judge_scan_values --> read_local_data
+    read_local_data --> classify_files
+    classify_files --> propose_categories
+    propose_categories --> assemble_evidence
+    assemble_evidence --> curate_knowledge
+    curate_knowledge --> build_outputs
+    build_outputs --> send_to_review_queue
+    send_to_review_queue --> review_routing
+
+    style drop_files fill:#dbeafe
+    style safe_intake fill:#f5f3ff
+    style identify_and_route fill:#f5f3ff
+    style normalize_sources fill:#f5f3ff
+    style extract_scans fill:#f5f3ff
+    style trace_scan_values fill:#f5f3ff
+    style judge_scan_values fill:#f5f3ff
+    style read_local_data fill:#f5f3ff
+    style classify_files fill:#f5f3ff
+    style propose_categories fill:#f5f3ff
+    style assemble_evidence fill:#f5f3ff
+    style curate_knowledge fill:#f5f3ff
+    style build_outputs fill:#dcfce7
+    style send_to_review_queue fill:#f5f3ff
+    style review_routing fill:#dcfce7

@@ -1,0 +1,99 @@
+{
+  "model_name": "KnowledgeBase",
+  "requirements": {
+    "use_case_name": "file_dump_knowledge_base",
+    "fields": [
+      {
+        "field_name": "Customer_and_case",
+        "field_type": "str",
+        "description": "Customer name, contact details, case/reference number, date received",
+        "required_in_output": false,
+        "nullable": true,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": false,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Request_summary",
+        "field_type": "str",
+        "description": "What is asked, urgency, deadline, requested action",
+        "required_in_output": false,
+        "nullable": true,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": false,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Money",
+        "field_type": "str",
+        "description": "Amounts, currency, invoice number, due date, payer, payee",
+        "required_in_output": false,
+        "nullable": true,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": false,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Location_and_assets",
+        "field_type": "str",
+        "description": "Address or place, coordinates or area, property/asset ID",
+        "required_in_output": false,
+        "nullable": true,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": false,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Obligations_and_dates",
+        "field_type": "str",
+        "description": "Contract parties, start/end dates, conditions, renewal/cancellation terms",
+        "required_in_output": false,
+        "nullable": true,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": false,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Routing",
+        "field_type": "str",
+        "description": "Responsible team, reason with source quote, needs_human_review flag",
+        "required_in_output": true,
+        "nullable": false,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": true,
+        "pattern": null,
+        "format": null
+      },
+      {
+        "field_name": "Sensitive_data",
+        "field_type": "str",
+        "description": "Presence of personal ID numbers, health or financial details: type and location only, never the values",
+        "required_in_output": true,
+        "nullable": false,
+        "enum": null,
+        "default": null,
+        "has_explicit_default": false,
+        "required": true,
+        "pattern": null,
+        "format": null
+      }
+    ]
+  }
+}

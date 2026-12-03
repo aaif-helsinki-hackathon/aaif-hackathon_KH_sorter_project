@@ -1,0 +1,11 @@
+pydantic>=2
+python-dotenv
+gaik[classifier]>=0.12.0,<0.13
+gaik[knowledge-curator]>=0.12.0,<0.13
+gaik[llm-judge]>=0.12.0,<0.13
+gaik[source-normalizer]>=0.12.0,<0.13
+gaik[source-tracing]>=0.12.0,<0.13
+gaik[vision-extract]>=0.12.0,<0.13
+pyyaml
+reportlab>=4.0
+streamlit>=1.52,<2

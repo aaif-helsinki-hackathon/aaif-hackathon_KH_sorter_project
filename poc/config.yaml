@@ -1,0 +1,43 @@
+blueprint:
+  blueprint_id: file_dump_knowledge_base_v1
+  blueprint_version: '1.0'
+  blueprint_sha256: ef9ba43c10fefcc66982e6ea12393ac8e599d70512330a92db79a559543b046b
+provider: azure
+use_azure: true
+models:
+  transcription: gpt-4o-transcribe
+  extraction: gpt-6-luna
+  temperature: 0.0
+stages:
+  transcription:
+    transcription_model: gpt-4o-transcribe
+    provider: azure
+  parser:
+    model: gpt-6-luna
+    provider: azure
+  extraction:
+    model: gpt-6-luna
+    provider: azure
+    timeout: 120
+  embedding:
+    model: gpt-6-luna
+    provider: azure
+  answer:
+    model: gpt-6-luna
+    provider: azure
+  judge:
+    model: gpt-6-luna
+    provider: azure
+    timeout: 120
+language: en
+governance:
+  external_model_api_allowed: true
+  local_processing_required: false
+  contains_personal_data: 'yes'
+  local_endpoints: []
+allow_provider_fallback: false
+paths:
+  sample_input: sample_input/
+  output: output/
+  schemas: schemas/
+  prompts: prompts/

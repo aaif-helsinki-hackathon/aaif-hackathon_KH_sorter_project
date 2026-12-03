@@ -1,0 +1,40 @@
+{
+  "schema": "gaik.ai-generated/1",
+  "ai_generated": true,
+  "digital_source_type": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+  "generator": "GAIK Solution Wizard",
+  "generator_version": "dev",
+  "model": "claude-sonnet-5-5",
+  "content": "solution-files-deployable",
+  "session_id": "42bb4f83-9bc4-49e9-9886-09a9db0bb506",
+  "blueprint_version": 3,
+  "exported_at": "2026-12-03T11:14:34+00:00",
+  "agent_draft_matches_blueprint": true,
+  "files": {
+    "workflow.bpmn": {
+      "made_from": "blueprint",
+      "blueprint_version": 3
+    },
+    "use_case.blueprint.json": {
+      "made_from": "agent_draft"
+    },
+    "workflow.mmd": {
+      "made_from": "agent_draft"
+    },
+    "docs/genai_product_canvas.md": {
+      "made_from": "agent_draft"
+    },
+    "docs/technical_specification.md": {
+      "made_from": "agent_draft"
+    },
+    "docs/user_guide.md": {
+      "made_from": "agent_draft"
+    },
+    "docs/developer_guide.md": {
+      "made_from": "agent_draft"
+    },
+    "docs/evaluation_plan.md": {
+      "made_from": "agent_draft"
+    }
+  }
+}
