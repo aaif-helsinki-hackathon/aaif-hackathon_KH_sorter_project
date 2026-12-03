@@ -12,8 +12,8 @@ Blueprint: file_dump_knowledge_base_v1, version 1.0, SHA-256 ef9ba43c10fefcc6698
 The CLI accepts mixed files, folders and nested archives, then unpacks, identifies, sorts
 and extracts them into a searchable knowledge base where each fact retains its source and
 locator. It writes routing proposals to a JSON review queue. The Streamlit Cloud demo uses
-invented files only and displays that queue read-only; it does not accept uploads or record
-review decisions.
+invented files for its synthetic demo. It also offers password-protected sample-data
+uploads; uploads are processed on the Streamlit host, and review decisions are not recorded.
 
 ---
 
@@ -34,27 +34,43 @@ source .venv/bin/activate
 # Windows: .venv\Scripts\activate.bat (Command Prompt) or .venv\Scripts\Activate.ps1 (PowerShell)
 python -m pip install -r requirements.txt
 
-# 2. Set up credentials
+# 2. Set up upload access and optional provider credentials
 cp .env.example .env             # Windows: copy .env.example .env
-# Edit .env and fill in the credentials for your config.yaml providers
+# Edit .env; set UPLOAD_PASSWORD and credentials only for providers used in config.yaml
 ```
 
-The Streamlit Cloud demo does not need credentials. It runs only the built-in synthetic
-dataset in local-only mode. The CLI's optional GeoTIFF and 7z integrations are in
-`requirements-optional.txt`; they are not needed for the Cloud demo.
+The synthetic Streamlit demo needs no secrets. To unlock sample-data uploads, set
+`UPLOAD_PASSWORD` to a strong password of at least 12 characters. For local Streamlit runs,
+set it in `poc/.env`; for Streamlit Community Cloud, add it under the app's **Settings →
+Secrets**. Add provider credentials there as well if you want to enable AI processing.
+Use top-level TOML keys in Streamlit Secrets, for example:
 
-## Deploy the synthetic demo to Streamlit Community Cloud
+```toml
+UPLOAD_PASSWORD = "use-a-long-random-password"
+AZURE_API_KEY = "your-provider-key"
+AZURE_ENDPOINT = "https://your-resource.openai.azure.com/"
+```
+
+Only configure provider values when needed; never commit real passwords or keys.
+The CLI's optional GeoTIFF and 7z integrations are in `requirements-optional.txt`.
+
+## Deploy to Streamlit Community Cloud
 
 1. Create a new GitHub repository and add the contents of this project ZIP to its root.
 2. In Streamlit Community Cloud, select that repository and branch.
 3. Set the app's main file to `poc/app.py`.
-4. In Advanced settings, choose Python 3.11. No secrets are required for the synthetic demo.
-5. Deploy. The page runs the synthetic fixture only when **Run synthetic demo** is selected.
+4. In Advanced settings, choose Python 3.11. Add `UPLOAD_PASSWORD` under app **Secrets**
+   to unlock uploads. Add the provider settings used by `config.yaml` only if you intend
+   to enable AI processing.
+5. Deploy. The synthetic fixture runs only when **Run synthetic demo** is selected.
 
-The demo does not accept uploads or make external AI calls. It uses a temporary working
-copy and removes it when the run finishes; generated results are held only in the current
-browser session. The review queue is displayed read-only, so review decisions are not
-stored. This is a deployment demonstration, not a production service for customer data.
+Uploads are available to anyone who knows the shared password. They are processed on the
+Streamlit host using a temporary working copy that is removed after the run. Streamlit may
+retain uploaded bytes during the browser session, and displayed results remain in that
+session until cleared. AI processing is off by default; enabling it may send relevant
+content to the configured providers. The app is a PoC, not production authentication or a
+production service for sensitive customer data. The review queue is read-only and review
+decisions are not stored.
 
 To run with another provider's key than the one `config.yaml` names (an OpenAI key
 for an Azure PoC, for example), change `provider` in each `stages` entry that names
@@ -197,7 +213,7 @@ Pinned gaik: `>=0.12.0,<0.13` (see `requirements.txt`).
 - `detect_file_type` and `InputLimits` are used as described in the brief but are not in the wizard registry (ASSUMPTION); `identify.py` falls back to a custom detector.
 - Vision input on the `gpt-6-luna` deployment is assumed. Gemini is the backup: set `provider: google` and a Gemini model per stage in `config.yaml` and `GOOGLE_API_KEY` in `.env`; untested here.
 - NetCDF and HDF5 are not read yet. Audio, `.msg` and legacy Office files are unsupported.
-- The Cloud demo is read-only: durable review decisions, authentication, and a production review workflow are not built.
+- The review queue is read-only. Upload access uses a shared-password gate; user-specific authentication, durable review decisions, and a production review workflow are not built.
 - A quote of a fact is checked against the text we built from a scan, which is the model's own reading: scan facts are never approved on that alone.
 
 ## Judging criteria C1-C7

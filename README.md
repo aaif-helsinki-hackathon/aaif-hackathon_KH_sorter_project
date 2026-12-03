@@ -7,21 +7,22 @@ for review, helping staff understand why a file was categorized or proposed for 
 - **Team:** KH
 - **GAIK use:** The AI-enabled CLI in [`poc/run_poc.py`](./poc/run_poc.py) uses GAIK's
   `SourceNormalizer`, `VisionExtractor`, `SourceTracing`, `LLMJudge`,
-  `DocumentClassifier`, and `KnowledgeCurator`. The deployed demo uses local-only mode
-  and makes no model API calls.
+  `DocumentClassifier`, and `KnowledgeCurator`. The synthetic Streamlit demo uses
+  local-only mode; uploaded-file runs can opt in to configured model providers.
 - **Setup:** Python 3.11+. Install dependencies with
-  `python -m pip install -r poc/requirements.txt`. The synthetic demo needs no secrets.
-  AI-enabled CLI runs require provider credentials in `poc/.env`; never commit that file.
-- **Run:** Locally, run `streamlit run poc/app.py` and click **Run synthetic demo**, or
-  use the CLI with `python poc/run_poc.py --local-only --synthetic`. For Streamlit
-  Community Cloud, select `poc/app.py` as the main file and Python 3.11. CLI outputs go
-  to `poc/output/`; the Cloud demo keeps results in the current session and offers report
-  and review-queue downloads.
-- **Status and limitations:** The CLI pipeline and synthetic-data Streamlit demo are
-  implemented. The Cloud demo accepts no uploads, makes no AI calls, and does not persist
-  review decisions. The evaluation script is a starter, real scans have not been tested,
-  and unsupported formats are listed in [`poc/README.md`](./poc/README.md). This is not
-  production-ready for real customer data.
+  `python -m pip install -r poc/requirements.txt`. Streamlit uploads require an
+  `UPLOAD_PASSWORD`; AI-enabled runs also require provider credentials in `poc/.env` or
+  Streamlit Secrets. Never commit secrets.
+- **Run:** Locally, run `streamlit run poc/app.py` and choose the synthetic demo or unlock
+  sample-data testing. The CLI is also available with
+  `python poc/run_poc.py --local-only --synthetic`. For Streamlit Community Cloud, select
+  `poc/app.py` as the main file and Python 3.11. CLI outputs go to `poc/output/`; Streamlit
+  results stay in the current browser session and offer report and review-queue downloads.
+- **Status and limitations:** The CLI pipeline and password-protected Streamlit upload
+  testing are implemented. Uploads run on the Streamlit host; AI use is off by default
+  and opt-in. This is not production-ready for sensitive customer data. The evaluation
+  script is a starter, real scans have not been tested, and unsupported formats are listed
+  in [`poc/README.md`](./poc/README.md).
 
 ## Submission files
 
@@ -35,5 +36,4 @@ for review, helping staff understand why a file was categorized or proposed for 
   demo lets you download the processing report and review queue; generated outputs are
   not committed.
 - **Optional demo:** The Streamlit Cloud entry point is [`poc/app.py`](./poc/app.py).
-  Deployment instructions are in [`poc/README.md`](./poc/README.md); the app is not yet
-  publicly deployed.
+  Deployment instructions are in [`poc/README.md`](./poc/README.md).
