@@ -2,32 +2,33 @@ blueprint:
   blueprint_id: file_dump_knowledge_base_v1
   blueprint_version: '1.0'
   blueprint_sha256: ef9ba43c10fefcc66982e6ea12393ac8e599d70512330a92db79a559543b046b
-provider: azure
-use_azure: true
+provider: google
+use_azure: false
 models:
   transcription: gpt-4o-transcribe
-  extraction: gpt-6-luna
+  extraction: gemini-2.5-flash
+  embedding: gemini-embedding-001
   temperature: 0.0
 stages:
   transcription:
     transcription_model: gpt-4o-transcribe
     provider: azure
   parser:
-    model: gpt-6-luna
-    provider: azure
+    model: gemini-2.5-flash
+    provider: google
   extraction:
-    model: gpt-6-luna
-    provider: azure
+    model: gemini-2.5-flash
+    provider: google
     timeout: 120
   embedding:
-    model: gpt-6-luna
-    provider: azure
+    embedding_model: gemini-embedding-001
+    provider: google
   answer:
-    model: gpt-6-luna
-    provider: azure
+    model: gemini-2.5-flash
+    provider: google
   judge:
-    model: gpt-6-luna
-    provider: azure
+    model: gemini-2.5-flash
+    provider: google
     timeout: 120
 language: en
 governance:

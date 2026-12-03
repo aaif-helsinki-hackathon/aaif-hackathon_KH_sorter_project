@@ -47,8 +47,7 @@ Use top-level TOML keys in Streamlit Secrets, for example:
 
 ```toml
 UPLOAD_PASSWORD = "use-a-long-random-password"
-AZURE_API_KEY = "your-provider-key"
-AZURE_ENDPOINT = "https://your-resource.openai.azure.com/"
+GOOGLE_API_KEY = "your-Gemini-API-key"
 ```
 
 Only configure provider values when needed; never commit real passwords or keys.
@@ -211,7 +210,7 @@ Pinned gaik: `>=0.12.0,<0.13` (see `requirements.txt`).
 - `SourceTracing` cannot check a scan (no text layer): scanned values stay unverified unless the model reports `found_in_text`, so scans mostly land in arguable. This is on purpose.
 - `LLMJudge` page-level validation may not exist in gaik 0.12: the run then says so and does not judge scans (ASSUMPTION).
 - `detect_file_type` and `InputLimits` are used as described in the brief but are not in the wizard registry (ASSUMPTION); `identify.py` falls back to a custom detector.
-- Vision input on the `gpt-6-luna` deployment is assumed. Gemini is the backup: set `provider: google` and a Gemini model per stage in `config.yaml` and `GOOGLE_API_KEY` in `.env`; untested here.
+- Gemini is configured for the model stages with `gemini-2.5-flash`; external API calls still need validation with a valid `GOOGLE_API_KEY`. Audio transcription remains configured for Azure because GAIK supports OpenAI/Azure for that stage, and audio is not part of this prototype's supported input.
 - NetCDF and HDF5 are not read yet. Audio, `.msg` and legacy Office files are unsupported.
 - The review queue is read-only. Upload access uses a shared-password gate; user-specific authentication, durable review decisions, and a production review workflow are not built.
 - A quote of a fact is checked against the text we built from a scan, which is the model's own reading: scan facts are never approved on that alone.
