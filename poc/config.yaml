@@ -6,7 +6,7 @@ provider: google
 use_azure: false
 models:
   transcription: gpt-4o-transcribe
-  extraction: gemini-2.5-flash
+  extraction: gemini-3.5-flash-lite
   embedding: gemini-embedding-001
   temperature: 0.0
 stages:
@@ -14,20 +14,20 @@ stages:
     transcription_model: gpt-4o-transcribe
     provider: azure
   parser:
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite
     provider: google
   extraction:
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite
     provider: google
     timeout: 120
   embedding:
     embedding_model: gemini-embedding-001
     provider: google
   answer:
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite
     provider: google
   judge:
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite
     provider: google
     timeout: 120
 language: en
